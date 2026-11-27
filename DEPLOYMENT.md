@@ -20,7 +20,7 @@ Do **not** run `prisma:seed` in production. The seed records are fictional, labe
 
 ## 2. Secret generation (local only)
 
-Generate four independent values locally and store them in a password manager:
+Generate (or securely supply) four independent values locally and store them in a password manager:
 
 ```bash
 # Backend / MCP / Vercel shared API_KEY
@@ -42,7 +42,9 @@ Rules:
 2. Never paste real secrets into tickets, chats, screenshots, or this repository.
 3. Never set `NEXT_PUBLIC_*` variables for secrets; the browser must never receive `API_KEY`, `SESSION_SECRET`, or `MCP_API_KEY`.
 4. Never disable authentication to “make it work”.
-5. Rotate all three copies of `API_KEY` together if it is ever exposed.
+5. The `API_KEY` must be byte-for-byte identical across backend, Render MCP and Vercel frontend. If a strong key was supplied externally, use that same value in all three places rather than generating another.
+6. Rotate all three copies of `API_KEY` together if it is ever exposed.
+7. In Vercel and Render dashboards, paste values **without** surrounding quotes. Quotes are only syntax inside `.env` files; pasted quotes become literal characters and can break hash verification.
 
 `.gitignore` excludes `.env` and `.env.*` except `.env.example` files. Confirm no filled-in env file is staged before deployment.
 
@@ -71,7 +73,7 @@ Neon setup:
 | Variable | Source | Value | Exposed to browser? |
 |---|---|---|---|
 | `DATABASE_URL` | `sync: false`; paste Neon pooled URL in dashboard | Neon pooled connection string with `schema=public` | No |
-| `API_KEY` | `generateValue: true` in blueprint | `<generated-backend-api-key>` | No |
+| `API_KEY` | `sync: false`; paste chosen key in dashboard | `<chosen-api-key>` — same value on Render MCP and Vercel | No |
 | `CORS_ORIGIN` | `sync: false`; set in dashboard | Exact Vercel origin(s), comma-separated, e.g. `https://<project>.vercel.app` | Not a secret, but must be exact |
 | `NODE_ENV` | Blueprint | `production` | No |
 | `NODE_VERSION` | Blueprint | `22` | No |

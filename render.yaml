@@ -14,9 +14,10 @@ services:
       # Ensure the query string includes schema=public.
       - key: DATABASE_URL
         sync: false
-      # Copy this generated value into Render MCP and Vercel frontend; never commit it.
+      # Paste the chosen API_KEY here in the Render dashboard. The same value
+      # must be set on Render MCP and Vercel frontend. Never commit it.
       - key: API_KEY
-        generateValue: true
+        sync: false
       # Set in the Render dashboard to the exact Vercel origin(s), comma-separated.
       # Example shape (not a real value): https://<project>.vercel.app
       - key: CORS_ORIGIN

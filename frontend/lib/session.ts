@@ -53,14 +53,42 @@ export async function verifySessionToken(token: string | null | undefined): Prom
   return safeEqual(signature, await sign(expiresAt));
 }
 
-export async function verifyDashboardPassword(password: string): Promise<boolean> {
-  const configured = (process.env.DASHBOARD_PASSWORD_HASH ?? process.env.DASHBOARD_PASSWORD ?? '').trim();
-  if (!configured) return false;
-  // Accept either a SHA-256 hex hash or, for local development only, the password itself.
-  if (/^[a-f0-9]{64}$/i.test(configured)) {
-    return safeEqual(await sha256Hex(password), configured.toLowerCase());
+function readConfiguredEnvValue(...names: string[]): string {
+  for (const name of names) {
+    const raw = process.env[name];
+    if (typeof raw !== 'string') continue;
+    let value = raw.trim();
+    // Values copied from a .env file can include their surrounding quotes. Vercel
+    // stores those quotes as literal characters, so remove one matching pair.
+    if (value.length >= 2) {
+      const first = value[0];
+      const last = value[value.length - 1];
+      if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+        value = value.slice(1, -1).trim();
+      }
+    }
+    if (value) return value;
   }
-  return safeEqual(password, configured);
+  return '';
+}
+
+export async function verifyDashboardPassword(password: string): Promise<boolean> {
+  const hash = readConfiguredEnvValue('DASHBOARD_PASSWORD_HASH');
+  if (hash) {
+    if (!/^[a-f0-9]{64}$/i.test(hash)) {
+      throw new Error('DASHBOARD_PASSWORD_HASH must be a 64-character SHA-256 hex digest.');
+    }
+    return safeEqual(await sha256Hex(password), hash.toLowerCase());
+  }
+
+  // Plaintext passwords are a local-development convenience only. Production
+  // must use the hash, and configuration errors must not look like a bad password.
+  if (process.env.NODE_ENV !== 'production') {
+    const localPassword = readConfiguredEnvValue('DASHBOARD_PASSWORD');
+    if (localPassword) return safeEqual(password, localPassword);
+  }
+
+  throw new Error('Dashboard password authentication is not configured.');
 }
 
 export function readSessionCookie(cookieHeader: string | null | undefined): string | null {
