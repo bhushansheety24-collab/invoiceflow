@@ -1,0 +1,30 @@
+{
+  "name": "@invoiceflow/mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remote Streamable HTTP MCP server for InvoiceFlow",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node -e \"console.log('MCP smoke test: run npm run test:smoke with services running.')\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "dotenv": "16.6.1",
+    "express": "4.22.3",
+    "helmet": "8.1.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/express": "4.17.23",
+    "@types/node": "22.20.7",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

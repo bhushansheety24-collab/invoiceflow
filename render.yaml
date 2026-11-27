@@ -1,0 +1,50 @@
+# The database is external to Render (Neon). The connection string is supplied
+# through the Render dashboard as DATABASE_URL and is intentionally not stored here.
+services:
+  - type: web
+    name: invoiceflow-backend
+    runtime: node
+    plan: starter
+    rootDir: .
+    buildCommand: npm ci && npm run prisma:generate --workspace backend && npm run build --workspace backend
+    startCommand: npm run prisma:deploy --workspace backend && npm run start --workspace backend
+    healthCheckPath: /health
+    envVars:
+      # Paste the Neon pooled connection string here in the Render dashboard.
+      # Ensure the query string includes schema=public.
+      - key: DATABASE_URL
+        sync: false
+      # Copy this generated value into Render MCP and Vercel frontend; never commit it.
+      - key: API_KEY
+        generateValue: true
+      # Set in the Render dashboard to the exact Vercel origin(s), comma-separated.
+      # Example shape (not a real value): https://<project>.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+
+  - type: web
+    name: invoiceflow-mcp
+    runtime: node
+    plan: starter
+    rootDir: .
+    buildCommand: npm ci && npm run build --workspace mcp-server
+    startCommand: npm run start --workspace mcp-server
+    healthCheckPath: /health
+    envVars:
+      # Set in the Render dashboard to the deployed backend service URL, no trailing slash.
+      - key: BACKEND_API_URL
+        sync: false
+      # Paste the backend-generated API_KEY here in the Render dashboard.
+      - key: API_KEY
+        sync: false
+      # Copy this generated value into Claude only; never commit it.
+      - key: MCP_API_KEY
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
