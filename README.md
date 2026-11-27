@@ -41,19 +41,22 @@ backend (NestJS REST API, DTO validation, guards)
    ▼
 PostgreSQL (Neon in production)
    ▲
-   │  /api/* session-checked proxy injects x-api-key
+   │  /api/* public proxy injects x-api-key server-side
 frontend (Next.js App Router dashboard)
 ```
 
+> ⚠️ **Temporary public demo mode:** dashboard password authentication has been removed. Use **dummy invoice data only** until authentication is restored. Do not enter real or customer invoices.
+
 Security model:
 
-- The dashboard requires a password. Successful sign-in sets a signed, HTTP-only cookie that middleware and every `/api/*` proxy request verify before the backend key is injected.
-- Browser never sees `API_KEY`; Next.js route handlers add it server-side only for authenticated sessions.
+- The dashboard is public: no login page, no session cookie, no auth redirects.
+- Browser never sees `API_KEY`; Next.js route handlers read it from the server environment and add it only when proxying `/api/*` to the backend.
 - MCP clients authenticate with `MCP_API_KEY` via `Authorization: Bearer …`.
 - MCP server authenticates to the backend with the shared backend `API_KEY` (rotate frontend, MCP and backend together if it is changed).
-- Secrets are compared with timing-safe equality; `.env` files are gitignored.
+- `.env` files are gitignored and secrets are never committed.
 - CORS origins are explicit; Helmet is enabled on the backend and MCP server.
 - Never copy real secrets into `.env.example`, scripts or documentation.
+- Restore dashboard authentication before using this application with real invoice data.
 
 ---
 
@@ -154,16 +157,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `BACKEND_API_URL` | mcp-server, frontend | Backend base URL, no trailing slash |
 | `CORS_ORIGIN` | backend | Comma-separated allowed browser origins |
 | `MCP_CORS_ORIGIN` | mcp-server | Optional comma-separated MCP browser origins |
-| `SESSION_SECRET` | frontend | At least 32 random characters, signs dashboard cookies |
-| `DASHBOARD_PASSWORD_HASH` | frontend | SHA-256 hex of the dashboard password |
 | `PORT` | backend / mcp-server | `4000` / `3001` locally |
 
-Generate the frontend secrets with:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-node -e "const c=require('crypto');console.log(c.createHash('sha256').update('your-dashboard-password').digest('hex'))"
-```
+Dashboard auth secrets are intentionally unused in public demo mode. Do not configure `SESSION_SECRET`, `DASHBOARD_PASSWORD_HASH`, `DASHBOARD_PASSWORD` or `COOKIE_SECURE` in the frontend.
 
 ### 5.4 Migrate and seed
 
@@ -191,7 +187,7 @@ URLs:
 - MCP health: `http://localhost:3001/health`
 - MCP endpoint: `http://localhost:3001/mcp`
 
-Visit the dashboard and sign in with the password whose SHA-256 hash you configured in `DASHBOARD_PASSWORD_HASH`. Without valid `SESSION_SECRET` and password configuration, `/api/*` requests fail closed.
+Visit the dashboard directly at `http://localhost:3000` — there is no login step in public demo mode. `/api/*` requests fail closed with `CONFIG_ERROR` if `API_KEY` is missing. Use dummy invoice data only.
 
 ---
 
@@ -295,7 +291,8 @@ Summary:
 - Neon is the database; Render must supply `DATABASE_URL` and `CORS_ORIGIN` (backend) and `BACKEND_API_URL` (MCP) because they are set to `sync: false`.
 - Backend start command applies Prisma migrations with `prisma migrate deploy`; never seed production.
 - Vercel uses Root Directory `frontend`, with install/build/output pinned in `frontend/vercel.json`.
-- Frontend `/api/*` requires a signed dashboard session before injecting the backend key.
+- Frontend `/api/*` is public in demo mode and injects the backend key server-side only; no browser code receives `API_KEY`.
+- Demo mode must contain dummy invoice data only; restore authentication before using real data.
 
 > Deployment status: prepared, **not deployed**. No public URL is claimed.
 

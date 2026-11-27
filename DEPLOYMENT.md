@@ -2,6 +2,8 @@
 
 > Status: **prepared, not deployed**. This document contains no real credentials. Replace every `<...>` placeholder with a locally generated value. Never commit filled-in values.
 
+> ⚠️ **Temporary public demo mode:** dashboard password authentication has been removed. This deployment must contain **dummy invoice data only**. Do not enter real or customer invoices, and restore authentication before using it with real data.
+
 ## 1. Deployment units
 
 InvoiceFlow has three independently deployable units. They communicate only over HTTPS.
@@ -10,7 +12,7 @@ InvoiceFlow has three independently deployable units. They communicate only over
 |---|---|---|---|---|---|
 | Backend | Render | `https://<backend-render-domain>` | `npm ci && npm run prisma:generate --workspace backend && npm run build --workspace backend` | `npm run prisma:deploy --workspace backend && npm run start --workspace backend` | `GET /health` |
 | MCP server | Render | `https://<mcp-render-domain>/mcp` | `npm ci && npm run build --workspace mcp-server` | `npm run start --workspace mcp-server` | `GET /health` |
-| Frontend | Vercel | `https://<vercel-domain>` | `npm run build` (install: `npm ci --prefix ..`) | Managed by Vercel | `GET /login` |
+| Frontend | Vercel | `https://<vercel-domain>` | `npm run build` (install: `npm ci --prefix ..`) | Managed by Vercel | `GET /` (public dashboard) |
 
 Render services use the repository root as `rootDir`. Vercel uses `frontend` as the root directory; `frontend/vercel.json` pins the install command to the monorepo root lockfile.
 
@@ -20,7 +22,7 @@ Do **not** run `prisma:seed` in production. The seed records are fictional, labe
 
 ## 2. Secret generation (local only)
 
-Generate (or securely supply) four independent values locally and store them in a password manager:
+Generate (or securely supply) two independent values locally and store them in a password manager:
 
 ```bash
 # Backend / MCP / Vercel shared API_KEY
@@ -28,23 +30,20 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 # MCP_API_KEY for Claude
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-# Vercel SESSION_SECRET (at least 32 characters)
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-# SHA-256 hash of a strong dashboard password (do not store the password itself)
-node -e "const c=require('crypto');console.log(c.createHash('sha256').update(process.argv[1]).digest('hex'))" '<strong-dashboard-password>'
 ```
+
+Dashboard auth secrets (`SESSION_SECRET`, `DASHBOARD_PASSWORD_HASH`, `DASHBOARD_PASSWORD`, `COOKIE_SECURE`) are intentionally unused in public demo mode and must not be configured.
+
 
 Rules:
 
 1. Never reuse local development credentials.
 2. Never paste real secrets into tickets, chats, screenshots, or this repository.
-3. Never set `NEXT_PUBLIC_*` variables for secrets; the browser must never receive `API_KEY`, `SESSION_SECRET`, or `MCP_API_KEY`.
-4. Never disable authentication to “make it work”.
+3. Never set `NEXT_PUBLIC_*` variables for secrets; the browser must never receive `API_KEY` or `MCP_API_KEY`.
+4. Authentication is intentionally disabled for this temporary public demo. Never enter real or customer invoice data; restore authentication before using the dashboard with real data.
 5. The `API_KEY` must be byte-for-byte identical across backend, Render MCP and Vercel frontend. If a strong key was supplied externally, use that same value in all three places rather than generating another.
 6. Rotate all three copies of `API_KEY` together if it is ever exposed.
-7. In Vercel and Render dashboards, paste values **without** surrounding quotes. Quotes are only syntax inside `.env` files; pasted quotes become literal characters and can break hash verification.
+7. In Vercel and Render dashboards, paste values **without** surrounding quotes. Quotes are only syntax inside `.env` files; pasted quotes become literal characters and break the shared `API_KEY` match.
 
 `.gitignore` excludes `.env` and `.env.*` except `.env.example` files. Confirm no filled-in env file is staged before deployment.
 
@@ -114,17 +113,14 @@ These are also pinned in `frontend/vercel.json`.
 |---|---|---|
 | `BACKEND_API_URL` | `https://<backend-render-domain>` with no trailing slash | No |
 | `API_KEY` | Same backend `API_KEY` | **No — server-side proxy only** |
-| `SESSION_SECRET` | `<generated-session-secret>` (32+ chars) | No |
-| `DASHBOARD_PASSWORD_HASH` | SHA-256 hex of a strong dashboard password | No |
-| `COOKIE_SECURE` | Leave unset on Vercel; set `true` only for another HTTPS host | No |
 
-Authentication behavior:
+Public demo behavior:
 
-- `GET /login` is public.
-- Unauthenticated pages redirect to `/login?next=...`.
-- Unauthenticated `/api/*` returns HTTP 401 without contacting the backend.
-- Only after a valid login does the proxy inject `x-api-key` into backend requests.
-- If `SESSION_SECRET` or the password hash is missing, proxy requests fail closed.
+- The dashboard at `GET /` is public; there is no login page, login form or session cookie.
+- All `/api/*` requests are proxied to the backend with `x-api-key` injected **server-side only**.
+- `API_KEY` is never sent to browser JavaScript or included in a response.
+- If `API_KEY` is missing, proxy requests return `CONFIG_ERROR` (HTTP 500) and fail closed.
+- Because the dashboard is public, only dummy invoice data may be present. Restore authentication before any real data is used.
 
 ---
 
@@ -215,16 +211,16 @@ curl -X POST https://<mcp-render-domain>/mcp \
 
 ### Step 4 — Deploy the frontend on Vercel
 
-Import the repository with the settings in section 3.4. Add all Vercel variables from section 3.4 before the first production build.
+Import the repository with the settings in section 3.4. Add the two Vercel variables from section 3.4 before the first production build. Do not configure dashboard auth secrets — they are unused in demo mode.
 
-Verify login redirect:
+Verify the dashboard opens directly with no login redirect:
 
 ```bash
 curl -i https://<vercel-domain>/
-# Expect HTTP 307 to /login?next=%2F
+# Expect HTTP 200 with dashboard HTML (no 307 to /login)
 ```
 
-Sign in through the browser using the strong dashboard password represented by `DASHBOARD_PASSWORD_HASH`. After sign-in, the dashboard should load real backend data through same-origin `/api/*`.
+Open the dashboard in a browser and confirm invoices, approvals, statistics and settings load through same-origin `/api/*`. Ensure the deployment contains **dummy invoice data only**.
 
 ### Step 5 — Connect Claude
 
@@ -269,7 +265,7 @@ This creates and approves a real invoice and verifies the invalid second approva
 | Backend `GET /health` | Passed locally |
 | MCP `GET /health` | Passed locally, reports all 7 tools |
 | MCP bearer-auth rejection and success | Passed locally |
-| Frontend login/auth proxy | Passed locally against real backend |
+| Frontend public dashboard proxy (no auth) | Passed locally against real backend |
 | Prisma production migration command | Present and verified as `prisma migrate deploy` |
 
 No deployment has been performed.

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { FileText, LayoutDashboard, CheckCircle2, Settings, Sparkles, Menu, LogOut } from 'lucide-react';
+import { FileText, LayoutDashboard, CheckCircle2, Settings, Sparkles, Menu } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -16,11 +16,6 @@ const navigation = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-
-  async function signOut() {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    window.location.assign('/login');
-  }
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -61,20 +56,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto space-y-3">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+            <p className="font-semibold">Public demo mode</p>
+            <p className="mt-1 leading-relaxed text-amber-700">
+              Authentication is temporarily disabled. Use dummy invoice data only until it is restored.
+            </p>
+          </div>
           <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-700">
             <p className="font-semibold">Powered by Claude + MCP</p>
             <p className="mt-1 leading-relaxed text-indigo-600/80">
               Create and approve invoices from Claude. Records refresh automatically while this page is open.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
-          >
-            <LogOut size={17} />
-            Sign out
-          </button>
         </div>
       </aside>
 

@@ -27,11 +27,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new Error(`Request failed with HTTP ${response.status}.`);
   }
-  if (response.status === 401 && typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-    const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
-    window.location.assign(`/login?next=${next}`);
-    throw new Error('Session expired. Sign in again.');
-  }
   if (!response.ok || !envelope.success) {
     throw new Error(envelope.error?.message ?? `Request failed with HTTP ${response.status}.`);
   }

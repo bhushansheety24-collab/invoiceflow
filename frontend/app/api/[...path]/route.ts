@@ -1,5 +1,3 @@
-import { readSessionCookie, verifySessionToken } from '@/lib/session';
-
 const BACKEND_API_URL = (process.env.BACKEND_API_URL ?? 'http://localhost:4000').trim().replace(/\/$/, '');
 
 function configError() {
@@ -13,19 +11,8 @@ function configError() {
 }
 
 async function proxy(request: Request, context: { params: Promise<{ path: string[] }> }) {
-  // Defense in depth: middleware enforces this too, but the proxy must never
-  // inject the backend key for an unauthenticated caller.
-  try {
-    if (!(await verifySessionToken(readSessionCookie(request.headers.get('cookie'))))) {
-      return Response.json(
-        { success: false, error: { code: 'UNAUTHORIZED', message: 'Sign in to the dashboard.' } },
-        { status: 401 },
-      );
-    }
-  } catch {
-    return configError();
-  }
-
+  // Public demo mode: no session gate. API_KEY is read and injected only here,
+  // on the server; it is never sent to the browser.
   const apiKey = (process.env.API_KEY ?? '').trim();
   if (!apiKey) return configError();
 
