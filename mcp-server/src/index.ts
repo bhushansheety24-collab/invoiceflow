@@ -13,6 +13,10 @@ import { loadConfig } from './config/config';
 import { createTools, failure } from './tools';
 
 const config = loadConfig();
+// Startup diagnostics: origin and presence flags only. Never log secret values.
+console.log(
+  `InvoiceFlow MCP backend: ${new URL(config.backendApiUrl).origin} (API_KEY ${config.backendApiKey ? 'set' : 'missing'})`,
+);
 const backend = new BackendClient(config.backendApiUrl, config.backendApiKey);
 const tools = createTools(backend);
 

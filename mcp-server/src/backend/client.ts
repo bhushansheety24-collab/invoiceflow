@@ -28,6 +28,20 @@ export interface CallOptions {
   query?: Record<string, string | number | undefined>;
 }
 
+// Diagnostics must never include the API key, bearer tokens, or full URLs with
+// embedded credentials. Only the origin, path, status and a redacted snippet
+// of a non-JSON response body are logged.
+function redactSnippet(text: string): string {
+  return text
+    .replace(/\b[a-f0-9]{32,}\b/gi, '<redacted>')
+    .replace(/\b(?:sk|pk)_[A-Za-z0-9_-]{16,}\b/g, '<redacted>')
+    .slice(0, 200);
+}
+
+function logBackendFailure(details: Record<string, unknown>): void {
+  console.error('[InvoiceFlow MCP] backend request failed', JSON.stringify(details));
+}
+
 export class BackendClient {
   constructor(
     private readonly baseUrl: string,
@@ -41,10 +55,15 @@ export class BackendClient {
       if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
     }
 
+    const origin = url.origin;
+    const route = url.pathname;
+    const method = options.method ?? 'GET';
+    const startedAt = Date.now();
+
     let response: Response;
     try {
       response = await fetch(url, {
-        method: options.method ?? 'GET',
+        method,
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
@@ -54,14 +73,47 @@ export class BackendClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new BackendError(502, 'BACKEND_UNAVAILABLE', `Could not reach the InvoiceFlow backend: ${reason}`);
+      logBackendFailure({
+        phase: 'fetch',
+        origin,
+        route,
+        method,
+        error: error instanceof Error ? error.name : 'unknown',
+        durationMs: Date.now() - startedAt,
+      });
+      throw new BackendError(502, 'BACKEND_UNAVAILABLE', 'Could not reach the InvoiceFlow backend.');
+    }
+
+    let text: string;
+    try {
+      text = await response.text();
+    } catch (error) {
+      logBackendFailure({
+        phase: 'read',
+        origin,
+        route,
+        method,
+        status: response.status,
+        error: error instanceof Error ? error.name : 'unknown',
+        durationMs: Date.now() - startedAt,
+      });
+      throw new BackendError(502, 'BACKEND_UNAVAILABLE', 'Could not read the InvoiceFlow backend response.');
     }
 
     let envelope: BackendEnvelope<T>;
     try {
-      envelope = (await response.json()) as BackendEnvelope<T>;
+      envelope = JSON.parse(text) as BackendEnvelope<T>;
     } catch {
+      logBackendFailure({
+        phase: 'decode',
+        origin,
+        route,
+        method,
+        status: response.status,
+        contentType: response.headers.get('content-type') ?? '(none)',
+        body: redactSnippet(text),
+        durationMs: Date.now() - startedAt,
+      });
       throw new BackendError(
         response.status,
         'INVALID_BACKEND_RESPONSE',
@@ -71,6 +123,15 @@ export class BackendClient {
 
     if (!response.ok || envelope.success !== true) {
       const error = envelope.success === false ? envelope.error : undefined;
+      logBackendFailure({
+        phase: 'backend-error',
+        origin,
+        route,
+        method,
+        status: response.status,
+        code: error?.code ?? 'BACKEND_ERROR',
+        durationMs: Date.now() - startedAt,
+      });
       throw new BackendError(
         response.status,
         error?.code ?? 'BACKEND_ERROR',

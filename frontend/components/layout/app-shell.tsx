@@ -56,12 +56,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-            <p className="font-semibold">Public demo mode</p>
-            <p className="mt-1 leading-relaxed text-amber-700">
-              Authentication is temporarily disabled. Use dummy invoice data only until it is restored.
-            </p>
-          </div>
           <div className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-xs text-indigo-700">
             <p className="font-semibold">Powered by Claude + MCP</p>
             <p className="mt-1 leading-relaxed text-indigo-600/80">

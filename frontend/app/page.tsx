@@ -105,30 +105,32 @@ export default function DashboardPage() {
             <CardTitle>Invoice status</CardTitle>
             <p className="text-xs text-slate-500">{data.totalInvoices} invoices total</p>
           </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={data.statusBreakdown.filter((row) => row.count > 0)}
-                  dataKey="count"
-                  nameKey="status"
-                  innerRadius={55}
-                  outerRadius={85}
-                  paddingAngle={3}
-                >
-                  {data.statusBreakdown.filter((row) => row.count > 0).map((row) => (
-                    <Cell key={row.status} fill={statusColors[row.status]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0' }} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+          <CardContent className="flex h-72 flex-col">
+            <div className="min-h-0 flex-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={data.statusBreakdown.filter((row) => row.count > 0)}
+                    dataKey="count"
+                    nameKey="status"
+                    innerRadius={45}
+                    outerRadius={68}
+                    paddingAngle={3}
+                  >
+                    {data.statusBreakdown.filter((row) => row.count > 0).map((row) => (
+                      <Cell key={row.status} fill={statusColors[row.status]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="mt-2 grid shrink-0 grid-cols-2 gap-x-4 gap-y-1">
               {data.statusBreakdown.map((row) => (
-                <div key={row.status} className="flex items-center gap-2 text-xs text-slate-600">
-                  <span className="h-2 w-2 rounded-full" style={{ background: statusColors[row.status] }} />
-                  <span className="capitalize">{row.status.toLowerCase()}</span>
-                  <span className="ml-auto font-medium text-slate-900">{row.count}</span>
+                <div key={row.status} className="flex min-w-0 items-center gap-2 text-xs text-slate-600">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColors[row.status] }} />
+                  <span className="truncate capitalize">{row.status.toLowerCase()}</span>
+                  <span className="ml-auto shrink-0 font-medium tabular-nums text-slate-900">{row.count}</span>
                 </div>
               ))}
             </div>

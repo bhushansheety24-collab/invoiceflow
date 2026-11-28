@@ -9,7 +9,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node -e \"console.log('MCP smoke test: run npm run test:smoke with services running.')\""
+    "test": "node --test tests/backend-client.test.cjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
