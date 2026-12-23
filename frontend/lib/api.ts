@@ -12,6 +12,24 @@ interface Envelope<T> {
   error?: { code: string; message: string; details?: unknown };
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfterMs?: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/${path.replace(/^\//, '')}`, {
     ...init,
@@ -21,14 +39,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
 
+  if (response.status === 429) {
+    throw new ApiError(
+      'The server is busy right now. Please wait a minute, then try again.',
+      429,
+      parseRetryAfter(response.headers.get('retry-after')),
+    );
+  }
+
   let envelope: Envelope<T>;
   try {
     envelope = (await response.json()) as Envelope<T>;
   } catch {
-    throw new Error(`Request failed with HTTP ${response.status}.`);
+    throw new ApiError(`Request failed with HTTP ${response.status}.`, response.status);
   }
   if (!response.ok || !envelope.success) {
-    throw new Error(envelope.error?.message ?? `Request failed with HTTP ${response.status}.`);
+    throw new ApiError(
+      envelope.error?.message ?? `Request failed with HTTP ${response.status}.`,
+      response.status,
+    );
   }
   return envelope.data;
 }

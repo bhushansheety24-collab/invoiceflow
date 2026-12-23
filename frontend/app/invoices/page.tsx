@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Download, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
@@ -19,7 +19,7 @@ export default function InvoicesPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const deferredSearch = useDeferredValue(search);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -27,12 +27,17 @@ export default function InvoicesPage() {
   const [editing, setEditing] = useState<Invoice | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const params = new URLSearchParams({
     page: String(page),
     limit: '10',
     sortBy,
     sortOrder,
-    ...(deferredSearch ? { vendorName: deferredSearch } : {}),
+    ...(debouncedSearch ? { vendorName: debouncedSearch } : {}),
     ...(status !== 'ALL' ? { status } : {}),
   });
 

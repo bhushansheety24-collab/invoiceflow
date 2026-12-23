@@ -50,10 +50,22 @@ async function proxy(request: Request, context: { params: Promise<{ path: string
     );
   }
 
-  return new Response(response.body, {
-    status: response.status,
-    headers: { 'Content-Type': response.headers.get('content-type') ?? 'application/json' },
+  const headers = new Headers({
+    'Content-Type': response.headers.get('content-type') ?? 'application/json',
   });
+  const retryAfter = response.headers.get('retry-after');
+  if (retryAfter) headers.set('Retry-After', retryAfter);
+  if (response.status === 429) {
+    // Distinguishes a backend/host limit from one applied by Vercel itself.
+    headers.set('X-RateLimit-Source', 'backend');
+    console.warn('Backend returned 429', {
+      path: url.pathname,
+      retryAfter,
+      renderRouting: response.headers.get('x-render-routing'),
+    });
+  }
+
+  return new Response(response.body, { status: response.status, headers });
 }
 
 export {
