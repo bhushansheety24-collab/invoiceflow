@@ -41,7 +41,7 @@ backend (NestJS REST API, DTO validation, guards)
    ▼
 PostgreSQL (Neon in production)
    ▲
-   │  /api/* public proxy injects x-api-key server-side
+   │  /api/* route (reuses backend services, Prisma)
 frontend (Next.js App Router dashboard)
 ```
 
@@ -50,9 +50,9 @@ frontend (Next.js App Router dashboard)
 Security model:
 
 - The dashboard is public: no login page, no session cookie, no auth redirects.
-- Browser never sees `API_KEY`; Next.js route handlers read it from the server environment and add it only when proxying `/api/*` to the backend.
+- The dashboard's `/api/*` route runs the backend service code (`backend/src`) inside Next.js and connects to PostgreSQL directly. The browser never sees `DATABASE_URL`. The REST backend serves the MCP server.
 - MCP clients authenticate with `MCP_API_KEY` via `Authorization: Bearer …`.
-- MCP server authenticates to the backend with the shared backend `API_KEY` (rotate frontend, MCP and backend together if it is changed).
+- MCP server authenticates to the backend with the shared backend `API_KEY` (rotate MCP and backend together if it is changed).
 - `.env` files are gitignored and secrets are never committed.
 - CORS origins are explicit; Helmet is enabled on the backend and MCP server.
 - Never copy real secrets into `.env.example`, scripts or documentation.
@@ -78,7 +78,7 @@ Application dependency versions are pinned; the root `concurrently` dev dependen
 ```text
 invoiceflow/
 ├── frontend/
-│   ├── app/                 # dashboard, invoices, approvals, settings, API proxy
+│   ├── app/                 # dashboard, invoices, approvals, settings, API route
 │   ├── components/          # UI primitives, layout, invoice dialogs
 │   ├── hooks/
 │   ├── lib/                 # API client, types, formatting utilities
@@ -151,10 +151,10 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `DATABASE_URL` | backend | PostgreSQL connection string |
-| `API_KEY` | backend, mcp-server, frontend | Shared backend secret (`x-api-key`) |
+| `DATABASE_URL` | backend, frontend | PostgreSQL connection string |
+| `API_KEY` | backend, mcp-server | Shared backend secret (`x-api-key`) |
 | `MCP_API_KEY` | mcp-server | Bearer token Claude must present |
-| `BACKEND_API_URL` | mcp-server, frontend | Backend base URL, no trailing slash |
+| `BACKEND_API_URL` | mcp-server | Backend base URL, no trailing slash |
 | `CORS_ORIGIN` | backend | Comma-separated allowed browser origins |
 | `MCP_CORS_ORIGIN` | mcp-server | Optional comma-separated MCP browser origins |
 | `PORT` | backend / mcp-server | `4000` / `3001` locally |
@@ -187,7 +187,7 @@ URLs:
 - MCP health: `http://localhost:3001/health`
 - MCP endpoint: `http://localhost:3001/mcp`
 
-Visit the dashboard directly at `http://localhost:3000` — there is no login step in public demo mode. `/api/*` requests fail closed with `CONFIG_ERROR` if `API_KEY` is missing. Use dummy invoice data only.
+Visit the dashboard directly at `http://localhost:3000` — there is no login step in public demo mode. `/api/*` requests fail closed with `CONFIG_ERROR` if `DATABASE_URL` is missing. Use dummy invoice data only.
 
 ---
 
@@ -291,7 +291,7 @@ Summary:
 - Neon is the database; Render must supply `DATABASE_URL` and `CORS_ORIGIN` (backend) and `BACKEND_API_URL` (MCP) because they are set to `sync: false`.
 - Backend start command applies Prisma migrations with `prisma migrate deploy`; never seed production.
 - Vercel uses Root Directory `frontend`, with install/build/output pinned in `frontend/vercel.json`.
-- Frontend `/api/*` is public in demo mode and injects the backend key server-side only; no browser code receives `API_KEY`.
+- Frontend `/api/*` is public in demo mode and reads the database server-side; Vercel must supply `DATABASE_URL`.
 - Demo mode must contain dummy invoice data only; restore authentication before using real data.
 
 > Deployment status: prepared, **not deployed**. No public URL is claimed.

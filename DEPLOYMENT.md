@@ -12,7 +12,7 @@ InvoiceFlow has three independently deployable units. They communicate only over
 |---|---|---|---|---|---|
 | Backend | Render | `https://<backend-render-domain>` | `npm ci && npm run prisma:generate --workspace backend && npm run build --workspace backend` | `npm run prisma:deploy --workspace backend && npm run start --workspace backend` | `GET /health` |
 | MCP server | Render | `https://<mcp-render-domain>/mcp` | `npm ci && npm run build --workspace mcp-server` | `npm run start --workspace mcp-server` | `GET /health` |
-| Frontend | Vercel | `https://<vercel-domain>` | `npm run build` (install: `npm ci --prefix ..`) | Managed by Vercel | `GET /` (public dashboard) |
+| Frontend | Vercel | `https://<vercel-domain>` | `npm run prisma:generate --prefix .. && npm run build` (install: `npm ci --prefix ..`) | Managed by Vercel | `GET /` (public dashboard) |
 
 Render services use the repository root as `rootDir`. Vercel uses `frontend` as the root directory; `frontend/vercel.json` pins the install command to the monorepo root lockfile.
 
@@ -25,7 +25,7 @@ Do **not** run `prisma:seed` in production. The seed records are fictional, labe
 Generate (or securely supply) two independent values locally and store them in a password manager:
 
 ```bash
-# Backend / MCP / Vercel shared API_KEY
+# Backend / MCP shared API_KEY
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 # MCP_API_KEY for Claude
@@ -41,7 +41,7 @@ Rules:
 2. Never paste real secrets into tickets, chats, screenshots, or this repository.
 3. Never set `NEXT_PUBLIC_*` variables for secrets; the browser must never receive `API_KEY` or `MCP_API_KEY`.
 4. Authentication is intentionally disabled for this temporary public demo. Never enter real or customer invoice data; restore authentication before using the dashboard with real data.
-5. The `API_KEY` must be byte-for-byte identical across backend, Render MCP and Vercel frontend. If a strong key was supplied externally, use that same value in all three places rather than generating another.
+5. The `API_KEY` must be byte-for-byte identical across the backend and Render MCP. If a strong key was supplied externally, use that same value in both places rather than generating another.
 6. Rotate all three copies of `API_KEY` together if it is ever exposed.
 7. In Vercel and Render dashboards, paste values **without** surrounding quotes. Quotes are only syntax inside `.env` files; pasted quotes become literal characters and break the shared `API_KEY` match.
 
@@ -57,7 +57,7 @@ Neon is an external database, not a Render-managed database. The connection stri
 
 | Name | Where to set | Value | Notes |
 |---|---|---|---|
-| `DATABASE_URL` | Render backend dashboard (`sync: false`) and local `backend/.env` | Neon pooled connection string | Query string must include `schema=public` (appended to `sslmode=require&channel_binding=require`). Never put this in Vercel, Render MCP, or browser JavaScript. |
+| `DATABASE_URL` | Render backend dashboard (`sync: false`), Vercel and local `backend/.env` | Neon pooled connection string | Query string must include `schema=public` (appended to `sslmode=require&channel_binding=require`). Also set it on Vercel (server-side only). Never put it in Render MCP or browser JavaScript. |
 
 Neon setup:
 
@@ -72,7 +72,7 @@ Neon setup:
 | Variable | Source | Value | Exposed to browser? |
 |---|---|---|---|
 | `DATABASE_URL` | `sync: false`; paste Neon pooled URL in dashboard | Neon pooled connection string with `schema=public` | No |
-| `API_KEY` | `sync: false`; paste chosen key in dashboard | `<chosen-api-key>` — same value on Render MCP and Vercel | No |
+| `API_KEY` | `sync: false`; paste chosen key in dashboard | `<chosen-api-key>` — same value on Render MCP | No |
 | `CORS_ORIGIN` | `sync: false`; set in dashboard | Exact Vercel origin(s), comma-separated, e.g. `https://<project>.vercel.app` | Not a secret, but must be exact |
 | `NODE_ENV` | Blueprint | `production` | No |
 | `NODE_VERSION` | Blueprint | `22` | No |
@@ -104,22 +104,23 @@ Project settings:
 | Framework Preset | Next.js |
 | Node.js Version | `22.x` |
 | Install Command | `npm ci --prefix ..` |
-| Build Command | `npm run build` |
+| Build Command | `npm run prisma:generate --prefix .. && npm run build` |
 | Output Directory | `.next` |
 
 These are also pinned in `frontend/vercel.json`.
 
 | Variable | Value | Exposed to browser? |
 |---|---|---|
-| `BACKEND_API_URL` | `https://<backend-render-domain>` with no trailing slash | No |
-| `API_KEY` | Same backend `API_KEY` | **No — server-side proxy only** |
+| `DATABASE_URL` | Same Neon pooled connection string as the Render backend | **No — server-side only** |
+
+`BACKEND_API_URL` and `API_KEY` are no longer used by the frontend.
 
 Public demo behavior:
 
 - The dashboard at `GET /` is public; there is no login page, login form or session cookie.
-- All `/api/*` requests are proxied to the backend with `x-api-key` injected **server-side only**.
-- `API_KEY` is never sent to browser JavaScript or included in a response.
-- If `API_KEY` is missing, proxy requests return `CONFIG_ERROR` (HTTP 500) and fail closed.
+- `/api/*` runs the backend's service code inside the Next.js server and connects to Neon directly; it does not call Render.
+- `DATABASE_URL` is never sent to browser JavaScript or included in a response.
+- If `DATABASE_URL` is missing, API requests return `CONFIG_ERROR` (HTTP 500) and fail closed.
 - Because the dashboard is public, only dummy invoice data may be present. Restore authentication before any real data is used.
 
 ---
@@ -131,7 +132,7 @@ Public demo behavior:
 1. Create/identify the Neon PostgreSQL database.
 2. Copy the pooled connection string and ensure `schema=public` is in the query string.
 3. It is already set in the local, gitignored `backend/.env` for local tooling.
-4. At deployment, paste the same value into the Render backend `DATABASE_URL` field. Do not put it in the MCP service, Vercel, or any tracked file.
+4. At deployment, paste the same value into the Render backend `DATABASE_URL` field. Set it on Vercel too. Do not put it in the MCP service or any tracked file.
 5. Do not run local seeds or `prisma migrate dev` against this database.
 
 ### Step 2 — Deploy the backend on Render
@@ -211,7 +212,7 @@ curl -X POST https://<mcp-render-domain>/mcp \
 
 ### Step 4 — Deploy the frontend on Vercel
 
-Import the repository with the settings in section 3.4. Add the two Vercel variables from section 3.4 before the first production build. Do not configure dashboard auth secrets — they are unused in demo mode.
+Import the repository with the settings in section 3.4. Add `DATABASE_URL` from section 3.4 before the first production build. Do not configure dashboard auth secrets — they are unused in demo mode.
 
 Verify the dashboard opens directly with no login redirect:
 
